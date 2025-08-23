@@ -12,6 +12,9 @@ import io.ktor.serialization.kotlinx.json.*
 import io.ktor.utils.io.streams.asInput
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import org.pluginify.publish.PluginifyApiException
+import org.pluginify.publish.PluginifyUploadException
+import java.io.Closeable
 import java.io.File
 
 @Serializable
@@ -25,14 +28,18 @@ class PluginifyApiClient(
     private val apiKey: String,
     private val apiUser: Int,
     private val resourceId: Int,
-) {
+) : Closeable {
     private val client = HttpClient(CIO) {
         install(ContentNegotiation) {
             json(Json {
                 ignoreUnknownKeys = true
-                prettyPrint = true
+                prettyPrint = false
             })
         }
+    }
+
+    override fun close() {
+        client.close()
     }
 
     private suspend fun post(path: String, block: HttpRequestBuilder.() -> Unit): HttpResponse {
@@ -50,21 +57,24 @@ class PluginifyApiClient(
         uploadFile: File?,
         externalDownloadUrl: String?
     ) {
-        println("Publishing to XenForo...")
+        println("Publishing to Pluginify...")
 
-        if (uploadFile == null && externalDownloadUrl == null) {
-            throw IllegalArgumentException("Either 'uploadFile' or 'externalDownloadUrl' must be provided.")
+        try {
+            if (uploadFile != null) {
+                val attachmentKey = uploadAttachment(uploadFile)
+                createNewVersionWithUpload(versionString, attachmentKey)
+            } else {
+                createNewVersionWithExternalUrl(versionString, externalDownloadUrl!!)
+            }
+
+            createResourceUpdate(updateTitle, bbCodeMessage)
+            println("Successfully published version $versionString to Pluginify!")
+        } catch (e: Exception) {
+            when (e) {
+                is PluginifyApiException, is PluginifyUploadException -> throw e
+                else -> throw PluginifyApiException("Failed to publish: ${e.message}", cause = e)
+            }
         }
-
-        if (uploadFile != null) {
-            val attachmentKey = uploadAttachment(uploadFile)
-            createNewVersionWithUpload(versionString, attachmentKey)
-        } else {
-            createNewVersionWithExternalUrl(versionString, externalDownloadUrl!!)
-        }
-
-        createResourceUpdate(updateTitle, bbCodeMessage)
-        println("Successfully published version $versionString to XenForo!")
     }
 
     private suspend fun uploadAttachment(file: File): String {
@@ -84,7 +94,8 @@ class PluginifyApiClient(
         }
 
         if (!response.status.isSuccess()) {
-            throw RuntimeException("Failed to upload attachment: ${response.status} - ${response.body<String>()}")
+            val errorBody = try { response.body<String>() } catch (e: Exception) { "Unable to read error response" }
+            throw PluginifyUploadException("Failed to upload attachment: ${response.status} - $errorBody")
         }
 
         val keyResponse = response.body<AttachmentKeyResponse>()
@@ -104,7 +115,8 @@ class PluginifyApiClient(
             ).formUrlEncode())
         }
         if (!response.status.isSuccess()) {
-            throw RuntimeException("Failed to create resource version: ${response.status} - ${response.body<String>()}")
+            val errorBody = try { response.body<String>() } catch (e: Exception) { "Unable to read error response" }
+            throw PluginifyApiException("Failed to create resource version: ${response.status} - $errorBody", response.status.value)
         }
     }
 
@@ -120,7 +132,8 @@ class PluginifyApiClient(
             ).formUrlEncode())
         }
         if (!response.status.isSuccess()) {
-            throw RuntimeException("Failed to create resource version: ${response.status} - ${response.body<String>()}")
+            val errorBody = try { response.body<String>() } catch (e: Exception) { "Unable to read error response" }
+            throw PluginifyApiException("Failed to create resource version: ${response.status} - $errorBody", response.status.value)
         }
     }
 
@@ -135,7 +148,8 @@ class PluginifyApiClient(
             ).formUrlEncode())
         }
         if (!response.status.isSuccess()) {
-            throw RuntimeException("Failed to create resource update: ${response.status} - ${response.body<String>()}")
+            val errorBody = try { response.body<String>() } catch (e: Exception) { "Unable to read error response" }
+            throw PluginifyApiException("Failed to create resource update: ${response.status} - $errorBody", response.status.value)
         }
     }
 }

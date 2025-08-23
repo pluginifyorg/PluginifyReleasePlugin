@@ -3,6 +3,7 @@ package org.pluginify.publish
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.model.ObjectFactory
+import org.pluginify.publish.internal.PluginifyExtensionImpl
 import org.pluginify.publish.task.PublishToPluginifyTask
 import javax.inject.Inject
 
@@ -11,7 +12,10 @@ abstract class PluginifyPublisherPlugin @Inject constructor(
 ) : Plugin<Project> {
 
     override fun apply(project: Project) {
-        val extension = project.extensions.create("pluginify", PluginifyExtension::class.java, objectFactory)
+        val extension = project.extensions.create("pluginify", PluginifyExtensionImpl::class.java, objectFactory)
+        
+        // Initialize the changelog nested object
+        extension.changelog.format.convention(Changelog.Format.MARKDOWN)
 
         // Set conventions to lazily read from gradle properties
         extension.apiUrl.convention(project.provider {
@@ -26,9 +30,6 @@ abstract class PluginifyPublisherPlugin @Inject constructor(
         extension.resourceId.convention(project.provider {
             project.findProperty("PLUGINIFY_RESOURCE_ID")?.toString()?.toIntOrNull()
         })
-
-        // Set default format for changelog files
-        extension.changelog.format.convention(Changelog.Format.MARKDOWN)
 
         project.tasks.register("publishToPluginify", PublishToPluginifyTask::class.java) {
             it.description = "Publishes a new version and update to Pluginify."

@@ -1,6 +1,6 @@
 package org.pluginify.publish.internal
 
-import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class BBCodeToolsTest {
@@ -75,9 +75,9 @@ class BBCodeToolsTest {
             > Second line of quote.
         """.trimIndent()
         val expected = """
-            [QUOTE]First line of quote.[/QUOTE]
-            [QUOTE]Second line of quote.[/QUOTE]
-        """.trimIndent().replace(Regex("\\[/QUOTE\\](\\s*)\\[QUOTE\\]"), "$1") // Emulate the cleanup
+            [QUOTE]First line of quote.
+            Second line of quote.[/QUOTE]
+        """.trimIndent()
         assertEquals(expected, BBCodeTools.convert(input))
     }
 
@@ -141,5 +141,48 @@ class BBCodeToolsTest {
             [/LIST]
         """.trimIndent()
         assertEquals(expected, BBCodeTools.convert(input))
+    }
+
+    @Test
+    fun test_inputValidation_tooLarge() {
+        val largeInput = "x".repeat(1_000_001)
+        val exception = assertThrows(IllegalArgumentException::class.java) {
+            BBCodeTools.convert(largeInput)
+        }
+        assertTrue(exception.message?.contains("too large") == true)
+    }
+
+    @Test
+    fun test_inputValidation_nullInput() {
+        assertEquals("", BBCodeTools.convert(null))
+    }
+
+    @Test
+    fun test_inputValidation_blankInput() {
+        assertEquals("", BBCodeTools.convert("   \n  \t  "))
+    }
+
+    @Test
+    fun test_urlValidation_validUrls() {
+        val input = "Check [this](https://example.com) and [that](http://test.org)"
+        val result = BBCodeTools.convert(input)
+        assertTrue(result.contains("[URL='https://example.com']this[/URL]"))
+        assertTrue(result.contains("[URL='http://test.org']that[/URL]"))
+    }
+
+    @Test
+    fun test_urlValidation_invalidUrls() {
+        val input = "Dangerous [link](javascript:alert('xss')) stays unchanged"
+        val result = BBCodeTools.convert(input)
+        assertFalse(result.contains("[URL="))
+        assertTrue(result.contains("javascript:alert"))
+    }
+
+    @Test
+    fun test_noSpecialProcessingForPlainText() {
+        val input = "Text with [brackets] and more"
+        val result = BBCodeTools.convert(input)
+        // Plain text with brackets should pass through unchanged (not harmful)
+        assertEquals("Text with [brackets] and more", result)
     }
 }

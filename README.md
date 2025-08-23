@@ -1,6 +1,6 @@
 # Pluginify Publisher Gradle Plugin
 
-[![Gradle Plugin Portal](https://img.shields.io/badge/Gradle%20Plugin%20Portal-v1.0.0-blue.svg)](https://plugins.gradle.org/plugin/org.pluginify.publisher)
+[![Gradle Plugin Portal](https://img.shields.io/badge/Gradle%20Plugin%20Portal-v1.0.0-blue.svg)](https://plugins.gradle.org/plugin/org.pluginify.publish)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 A simple and powerful Gradle plugin to automate publishing new versions and resource updates to [Pluginify.org](https://pluginify.org).
@@ -36,7 +36,7 @@ rootProject.name = "my-awesome-plugin"
 **`build.gradle.kts`**
 ```kotlin
 plugins {
-    id("org.pluginify.publisher") version "1.0.0" // Replace with the latest version
+    id("org.pluginify.publish") version "1.0.0" // Replace with the latest version
 }
 ```
 
