@@ -69,33 +69,59 @@ abstract class PublishToPluginifyTask : DefaultTask() {
 
     private fun validateConfiguration() {
         if (!apiKey.isPresent) {
-            throw PluginifyConfigurationException("Missing required property: 'apiKey' or 'PLUGINIFY_API_KEY'")
+            throw PluginifyConfigurationException(
+                "Missing Pluginify API key. Add 'PLUGINIFY_API_KEY=your_key_here' to gradle.properties or set apiKey in the pluginify block.\n" +
+                "Get your API key from: https://pluginify.org/account/api"
+            )
         }
         if (!apiUser.isPresent) {
-            throw PluginifyConfigurationException("Missing required property: 'apiUser' or 'PLUGINIFY_API_USER'")
+            throw PluginifyConfigurationException(
+                "Missing Pluginify user ID. Add 'PLUGINIFY_API_USER=your_user_id' to gradle.properties or set apiUser in the pluginify block.\n" +
+                "Find your user ID at: https://pluginify.org/account/api"
+            )
         }
         if (!resourceId.isPresent) {
-            throw PluginifyConfigurationException("Missing required property: 'resourceId' or 'PLUGINIFY_RESOURCE_ID'")
+            throw PluginifyConfigurationException(
+                "Missing resource ID. Add 'PLUGINIFY_RESOURCE_ID=12345' to gradle.properties or set resourceId in the pluginify block.\n" +
+                "Find your resource ID in the URL: https://pluginify.org/resources/your-plugin.ID/"
+            )
         }
         if (!versionString.isPresent || versionString.get().isBlank()) {
-            throw PluginifyConfigurationException("Version string cannot be empty")
+            throw PluginifyConfigurationException(
+                "Version string cannot be empty. Set versionString in the pluginify block or ensure project.version is set."
+            )
         }
         if (!uploadFile.isPresent && !externalDownloadUrl.isPresent) {
-            throw PluginifyConfigurationException("Either 'uploadFile' or 'externalDownloadUrl' must be provided")
+            throw PluginifyConfigurationException(
+                "No download source configured. You must set either:\n" +
+                "  • uploadFile = layout.buildDirectory.file(\"libs/my-plugin.jar\")  // Upload file to Pluginify\n" +
+                "  • externalDownloadUrl = \"https://github.com/user/repo/releases/...\"  // Link to external download"
+            )
         }
         if (uploadFile.isPresent && externalDownloadUrl.isPresent) {
-            throw PluginifyConfigurationException("Cannot specify both 'uploadFile' and 'externalDownloadUrl'")
+            throw PluginifyConfigurationException(
+                "Cannot specify both uploadFile and externalDownloadUrl. Choose one download method only."
+            )
         }
         if (uploadFile.isPresent) {
             val file = uploadFile.get().asFile
             if (!file.exists()) {
-                throw PluginifyValidationException("Upload file does not exist: ${file.absolutePath}")
+                throw PluginifyValidationException(
+                    "Upload file does not exist: ${file.absolutePath}\n" +
+                    "Make sure to run the build task first: ./gradlew build publishToPluginify"
+                )
             }
             if (!file.canRead()) {
-                throw PluginifyValidationException("Upload file is not readable: ${file.absolutePath}")
+                throw PluginifyValidationException(
+                    "Upload file is not readable: ${file.absolutePath}\n" +
+                    "Check file permissions and ensure the build completed successfully."
+                )
             }
             if (file.length() == 0L) {
-                throw PluginifyValidationException("Upload file is empty: ${file.absolutePath}")
+                throw PluginifyValidationException(
+                    "Upload file is empty: ${file.absolutePath}\n" +
+                    "This usually means the build failed. Check the build output and run: ./gradlew clean build"
+                )
             }
         }
     }
@@ -108,19 +134,40 @@ abstract class PublishToPluginifyTask : DefaultTask() {
         )
 
         if (sources.isEmpty()) {
-            throw PluginifyValidationException("Changelog is not configured. Please set 'changelog.markdown', 'changelog.bbcode', or 'changelog.fromFile'")
+            throw PluginifyValidationException(
+                "Changelog is not configured. Add a changelog block to your pluginify configuration:\n" +
+                "  changelog {\n" +
+                "    markdown = \"\"\"\n" +
+                "      ## What's New\n" +
+                "      - Added new feature\n" +
+                "      - Fixed bug\n" +
+                "    \"\"\".trimIndent()\n" +
+                "  }"
+            )
         }
         if (sources.size > 1) {
-            throw PluginifyValidationException("Only one of 'changelog.bbcode', 'changelog.markdown', or 'changelog.fromFile' can be configured")
+            throw PluginifyValidationException(
+                "Multiple changelog sources configured. Use only ONE of:\n" +
+                "  • changelog.markdown = \"...\"\n" +
+                "  • changelog.bbcode = \"...\"\n" +
+                "  • changelog.fromFile = file(\"CHANGELOG.md\")"
+            )
         }
         
         if (changelogConfig.fromFile.isPresent) {
             val file = changelogConfig.fromFile.get().asFile
             if (!file.exists()) {
-                throw PluginifyValidationException("Changelog file does not exist: ${file.absolutePath}")
+                throw PluginifyValidationException(
+                    "Changelog file does not exist: ${file.absolutePath}\n" +
+                    "Create the file or use inline changelog instead:\n" +
+                    "  changelog { markdown = \"## Changes...\" }"
+                )
             }
             if (!file.canRead()) {
-                throw PluginifyValidationException("Changelog file is not readable: ${file.absolutePath}")
+                throw PluginifyValidationException(
+                    "Changelog file is not readable: ${file.absolutePath}\n" +
+                    "Check file permissions or use inline changelog instead."
+                )
             }
         }
     }
@@ -130,21 +177,30 @@ abstract class PublishToPluginifyTask : DefaultTask() {
             changelogConfig.bbcode.isPresent -> {
                 val content = changelogConfig.bbcode.get().trim()
                 if (content.isBlank()) {
-                    throw PluginifyValidationException("BBCode changelog cannot be empty")
+                    throw PluginifyValidationException(
+                        "BBCode changelog cannot be empty. Provide meaningful release notes:\n" +
+                        "  changelog { bbcode = \"[B]What's New[/B]\\n[LIST][*]New feature[/LIST]\" }"
+                    )
                 }
                 content
             }
             changelogConfig.markdown.isPresent -> {
                 val content = changelogConfig.markdown.get().trim()
                 if (content.isBlank()) {
-                    throw PluginifyValidationException("Markdown changelog cannot be empty")
+                    throw PluginifyValidationException(
+                        "Markdown changelog cannot be empty. Provide meaningful release notes:\n" +
+                        "  changelog { markdown = \"## Changes\\n- Added new feature\" }"
+                    )
                 }
                 BBCodeTools.convert(content)
             }
             changelogConfig.fromFile.isPresent -> {
                 val fileContent = changelogConfig.fromFile.get().asFile.readText().trim()
                 if (fileContent.isBlank()) {
-                    throw PluginifyValidationException("Changelog file cannot be empty")
+                    throw PluginifyValidationException(
+                        "Changelog file is empty: ${changelogConfig.fromFile.get().asFile.absolutePath}\n" +
+                        "Add content to the file or use inline changelog instead."
+                    )
                 }
                 when (changelogConfig.format.get()) {
                     Changelog.Format.MARKDOWN -> BBCodeTools.convert(fileContent)

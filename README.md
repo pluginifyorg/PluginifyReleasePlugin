@@ -3,176 +3,247 @@
 [![Gradle Plugin Portal](https://img.shields.io/badge/Gradle%20Plugin%20Portal-v1.0.0-blue.svg)](https://plugins.gradle.org/plugin/org.pluginify.publish)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-A simple and powerful Gradle plugin to automate publishing new versions and resource updates to [Pluginify.org](https://pluginify.org).
+A powerful Gradle plugin that automates publishing your Minecraft plugin releases to [Pluginify.org](https://pluginify.org). 
 
-This plugin handles version creation, file uploads, and formatting changelogs from Markdown to BBCode, streamlining your entire release workflow.
+**Features:**
+- **One-command publishing** - `./gradlew publishToPluginify`
+- **Markdown to BBCode conversion** - Write changelogs in familiar Markdown
+- **Flexible file handling** - Upload local files or link to external downloads
+- **Secure credential management** - Keep API keys out of your build scripts
+- **Comprehensive validation** - Catch configuration errors before publishing
+- **CI/CD friendly** - Works great with automated workflows
 
-## Prerequisites
+## Quick Start
 
--   A Gradle project.
--   A Pluginify.org account with API access (API Key and User ID).
--   The ID of the resource you want to update.
+### 1. Apply the Plugin
 
-## Installation
-
-To use the plugin, add it to your `build.gradle.kts` file. You will also need to declare the Gradle Plugin Portal in your `settings.gradle.kts`.
-
-**`settings.gradle.kts`**
+**settings.gradle.kts**
 ```kotlin
-plugins {
-    id("org.gradle.toolchains.foojay-resolver-convention") version "0.8.0"
-}
-
 pluginManagement {
     repositories {
         gradlePluginPortal()
         mavenCentral()
     }
 }
-
-rootProject.name = "my-awesome-plugin"
 ```
 
-**`build.gradle.kts`**
+**build.gradle.kts**
 ```kotlin
 plugins {
-    id("org.pluginify.publish") version "1.0.0" // Replace with the latest version
+    id("org.pluginify.publish") version "1.0.0"
 }
 ```
 
-## Configuration
+### 2. Configure Credentials
 
-The plugin is configured via the `pluginify` block in your `build.gradle.kts`.
+Create `gradle.properties` in your project root:
 
-### Basic Configuration
-
-```kotlin
-pluginify {
-    // The ID of the resource you are updating on Pluginify.
-    resourceId = 12345
-
-    // The version string for this release (e.g., "1.2.0").
-    // Defaults to project.version.
-    versionString = "1.2.0"
-
-    // The title of the resource update post.
-    // Defaults to "Version {versionString}".
-    updateTitle = "Version 1.2.0 - New Features!"
-
-    // Specify the download source (choose one).
-    uploadFile = layout.projectDirectory.file("build/libs/my-plugin-1.2.0.jar")
-    // OR
-    // externalDownloadUrl = "https://github.com/user/repo/releases/download/v1.2.0/my-plugin.jar"
-
-    // Configure the changelog for the update post.
-    changelog {
-        // ... see changelog options below ...
-    }
-}
-```
-
-### Configuring Credentials (Recommended)
-
-For security, **you should not hardcode your API key and user ID** in your build script. The plugin is designed to read them from your `gradle.properties` file.
-
-Create a `gradle.properties` file in your project's root directory (or your global `~/.gradle/` directory):
-
-**`gradle.properties`**
 ```properties
-# Pluginify API Credentials
-PLUGINIFY_API_KEY=your_super_secret_api_key
-PLUGINIFY_API_USER=your_numeric_user_id
-
-# You can also set the resource ID here
-PLUGINIFY_RESOURCE_ID=12345
+# Pluginify API Credentials (add to .gitignore)
+PLUGINIFY_API_KEY=your_api_key_from_pluginify_settings
+PLUGINIFY_API_USER=your_user_id_from_pluginify
+PLUGINIFY_RESOURCE_ID=your_resource_id_from_url
 ```
 
-The plugin will automatically pick up these values. You do not need to set `apiKey`, `apiUser`, or `resourceId` in the `pluginify` block if they are defined here.
+> **Finding your credentials:**
+> - **API Key & User ID**: **NOT YET AVAILABLE**
+> - **Resource ID**: From your resource URL `https://pluginify.org/resources/my-plugin.12345/` → ID is `12345`
 
-### Changelog Configuration
+### 3. Configure Your Release
 
-The `changelog { }` block provides three mutually exclusive ways to specify your update message. You must configure exactly one.
-
-#### Option 1: Markdown String (Recommended)
-
-Provide a raw string containing your changelog in Markdown. It will be automatically converted to BBCode.
-
+**build.gradle.kts**
 ```kotlin
-// build.gradle.kts
 pluginify {
-    // ...
+    resourceId = 12345 // or set via PLUGINIFY_RESOURCE_ID
+    versionString = "1.2.0" // defaults to project.version
+    updateTitle = "Version 1.2.0 - New Features!" // optional
+    
+    // Choose ONE download method:
+    uploadFile = layout.buildDirectory.file("libs/my-plugin-1.2.0.jar")
+    // OR
+    externalDownloadUrl = "https://github.com/user/repo/releases/download/v1.2.0/plugin.jar"
+    
+    // Changelog:
     changelog {
-        markdown = """
-            ### Added
-            * A new feature that does amazing things.
-            
-            ### Fixed
-            * An old bug that was annoying. `Bug.java`
-        """.trimIndent()
-    }
-}
-```
-
-#### Option 2: From a File
-
-Provide a file containing the changelog. The plugin defaults to parsing the file as Markdown, but you can specify the format.
-
-```kotlin
-// build.gradle.kts
-pluginify {
-    // ...
-    changelog {
-        // Read from a Markdown file (default behavior)
         fromFile = layout.projectDirectory.file("CHANGELOG.md")
-
-        // You can explicitly set the format if needed
-        format = org.pluginify.publish.Changelog.Format.MARKDOWN
     }
 }
 ```
 
-If you have a file that already contains BBCode, you can tell the plugin to use it directly without conversion.
-
-```kotlin
-// build.gradle.kts
-pluginify {
-    // ...
-    changelog {
-        fromFile = layout.projectDirectory.file("release_notes.txt")
-        format = org.pluginify.publish.Changelog.Format.BBCODE
-    }
-}
-```
-
-#### Option 3: Raw BBCode
-
-If you prefer to write BBCode directly, you can provide it as a string. This content will be used as-is.
-
-```kotlin
-// build.gradle.kts
-pluginify {
-    // ...
-    changelog {
-        bbcode = "[B]New Release![/B]\nCheck out the updated files in the [I]downloads[/I] tab."
-    }
-}
-```
-
-## Usage
-
-Once configured, you can publish your resource by running the `publishToPluginify` task from your terminal.
+### 4. Publish
 
 ```bash
 ./gradlew publishToPluginify
 ```
 
-This task will:
-1.  Validate your configuration.
-2.  Determine the changelog content and format it.
-3.  Create a new version for your resource on Pluginify.
-4.  Upload your file or link the external URL.
-5.  Post a new resource update with your formatted changelog.
+## Configuration Reference
 
+### Authentication Properties
+
+| Property | Description | Where to Find                                    |
+|----------|-------------|--------------------------------------------------|
+| `PLUGINIFY_API_KEY` | Your API authentication key | **NOT AVAILABLE**                                |
+| `PLUGINIFY_API_USER` | Your numeric user ID | User URL: `pluginify.org/members/name.ID/`       |
+| `PLUGINIFY_RESOURCE_ID` | The resource you want to update | Resource URL: `pluginify.org/resources/name.ID/` |
+
+### Basic Configuration
+
+```kotlin
+pluginify {
+    resourceId = 12345           // Required: Your resource ID
+    versionString = "1.2.0"      // Optional: defaults to project.version
+    updateTitle = "Cool Update!" // Optional: defaults to "Version {version}"
+}
+```
+
+### Download Sources
+
+Choose **one** of these options:
+
+```kotlin
+// Upload file to Pluginify
+uploadFile = layout.buildDirectory.file("libs/my-plugin-1.2.0.jar")
+
+// OR link to external download
+externalDownloadUrl = "https://github.com/user/repo/releases/download/v1.2.0/plugin.jar"
+```
+
+### Changelog Options
+
+Choose **one** of these methods:
+
+#### From File (Recommended)
+```kotlin
+changelog {
+    fromFile = layout.projectDirectory.file("CHANGELOG.md")
+    format = Changelog.Format.MARKDOWN // default
+}
+
+// For BBCode files:
+changelog {
+    fromFile = layout.projectDirectory.file("release-notes.txt")  
+    format = Changelog.Format.BBCODE
+}
+```
+
+#### Inline Markdown (Not Recommended)
+```kotlin
+changelog {
+    markdown = """
+        ## Changes in v1.2.0
+        
+        - Added new feature X
+        - Fixed bug Y
+        - **Breaking**: Changed config format
+    """.trimIndent()
+}
+```
+
+> **Note**: Using files is preferred as it integrates better with conventional commits and changelog generators.
+
+#### Raw BBCode
+```kotlin
+changelog {
+    bbcode = "[B]New Release![/B]\\n[LIST][*]Feature A[*]Bug fix B[/LIST]"
+}
+```
+
+## Advanced Usage
+
+### GitHub Actions Integration
+
+**.github/workflows/release.yml**
+```yaml
+name: Release Plugin
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    
+    - uses: actions/setup-java@v4
+      with:
+        distribution: 'temurin'
+        java-version: '21'
+    
+    - name: Build and Publish
+      run: ./gradlew build publishToPluginify
+      env:
+        PLUGINIFY_API_KEY: ${{ secrets.PLUGINIFY_API_KEY }}
+        PLUGINIFY_API_USER: ${{ secrets.PLUGINIFY_API_USER }}
+        PLUGINIFY_RESOURCE_ID: ${{ secrets.PLUGINIFY_RESOURCE_ID }}
+```
+
+### JReleaser Integration
+
+Generate changelogs from conventional commits:
+
+**build.gradle.kts**
+```kotlin
+plugins {
+    id("org.jreleaser") version "1.8.0"
+    id("org.pluginify.publish") version "1.0.0"
+}
+
+pluginify {
+    resourceId = 12345
+    uploadFile = layout.buildDirectory.file("libs/${project.name}-${project.version}.jar")
+    
+    changelog {
+        // Use JReleaser-generated changelog
+        fromFile = layout.buildDirectory.file("jreleaser/release/CHANGELOG.md")
+    }
+}
+
+tasks.named("publishToPluginify") {
+    dependsOn("jreleaserChangelog")
+}
+```
+
+**jreleaser.yml**
+```yaml
+changelog:
+  formatted: ALWAYS
+  format: '## What''s Changed\\n{{changelogChanges}}\\n\\n## Contributors\\n{{changelogContributors}}'
+  labelers:
+    - label: 'feature'
+      title: 'feat:'
+    - label: 'bug'  
+      title: 'fix:'
+  categories:
+    - title: '### New Features'
+      labels: ['feature']
+    - title: '### Bug Fixes' 
+      labels: ['bug']
+```
+
+## Supported Markdown Features
+Our Markdown -> BBCode converter is imperfect, but will try to convert:
+
+| Markdown | BBCode Result | Description |
+|----------|---------------|-------------|
+| `# Header` | `[SIZE=7][B]Header[/B][/SIZE]` | Large headers |
+| `## Header` | `[SIZE=6][B]Header[/B][/SIZE]` | Medium headers |
+| `**bold**` | `[B]bold[/B]` | Bold text |
+| `*italic*` | `[I]italic[/I]` | Italic text |
+| `~~strike~~` | `[S]strike[/S]` | Strikethrough |
+| `` `code` `` | `[ICODE]code[/ICODE]` | Inline code |
+| ` ```code``` ` | `[CODE]code[/CODE]` | Code blocks |
+| `[text](url)` | `[URL='url']text[/URL]` | Links |
+| `![alt](url)` | `[IMG]url[/IMG]` | Images |
+| `> quote` | `[QUOTE]quote[/QUOTE]` | Block quotes |
+| `* item` | `[LIST][*]item[/LIST]` | Lists |
+
+## Contributing
+
+- **Issues**: [GitHub Issues](https://github.com/pluginifyorg/PluginifyReleasePlugin/issues)
+- **Features**: [GitHub Discussions](https://github.com/pluginifyorg/PluginifyReleasePlugin/discussions)  
+- **Pull Requests**: [Contributing Guide](CONTRIBUTING.md)
 
 ## License
 

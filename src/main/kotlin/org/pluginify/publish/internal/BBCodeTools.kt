@@ -31,10 +31,13 @@ object BBCodeTools {
         if (markdown.isNullOrBlank()) {
             return ""
         }
-        
-        // Security: Limit input size to prevent DoS attacks
+
         if (markdown.length > 1_000_000) {
-            throw IllegalArgumentException("Markdown input too large (${markdown.length} chars, max 1,000,000)")
+            throw IllegalArgumentException(
+                "Changelog is too large (${markdown.length} characters, maximum 1,000,000).\\n" +
+                "Consider shortening your changelog or splitting it across multiple releases.\\n" +
+                "Tip: Focus on the most important changes for users."
+            )
         }
         
         // Sanitize input to prevent malicious content
